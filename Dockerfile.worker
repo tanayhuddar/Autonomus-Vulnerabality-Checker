@@ -1,0 +1,18 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+RUN useradd -m -u 10001 appuser
+
+WORKDIR /app
+
+COPY requirements.txt /app/requirements.txt
+
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
+COPY scanner /app/scanner
+
+USER 10001
+
+CMD ["sh","-c","celery -A scanner.celery_worker.celery_app worker -l warning --concurrency ${CELERY_CONCURRENCY:-1} --prefetch-multiplier 1 --max-tasks-per-child 25 --without-gossip --without-mingle"]

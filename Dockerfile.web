@@ -1,0 +1,14 @@
+FROM python:3.11-slim
+
+RUN useradd -m -u 10001 appuser
+WORKDIR /app
+
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
+COPY scanner /app/scanner
+
+USER appuser
+EXPOSE 5000
+
+CMD ["sh", "-c", "if [ \"${RUN_CELERY_WORKER:-0}\" = \"1\" ]; then celery -A scanner.celery_worker.celery_app worker -l warning --concurrency ${CELERY_CONCURRENCY:-1} --prefetch-multiplier 1 --max-tasks-per-child 25 --without-gossip --without-mingle & fi; exec gunicorn -w ${WEB_CONCURRENCY:-1} -b 0.0.0.0:${PORT:-5000} scanner.app:app"]

@@ -1,0 +1,75 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    environment:
+      CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD}@redis:6379/1"
+      ALLOW_PRIVATE_TARGETS: "${ALLOW_PRIVATE_TARGETS:-false}"
+      RESULT_EXPIRES_SECONDS: "1800"
+      MAX_REDIRECTS: "3"
+      MAX_RESPONSE_BYTES: "1048576"
+      EVIDENCE_MAX_LEN: "220"
+      USER_AGENT: "NexScan/1.0"
+      MAX_TOTAL_REQUESTS: "500"
+      MAX_ENDPOINTS_TESTED: "50"
+      ENABLE_POST_VARIANTS: "false"
+      NEXSCAN_RATE_LIMIT_PER_MIN: "30"
+      NEXSCAN_TRUST_PROXY: "false"
+      NEXSCAN_API_KEY: "${NEXSCAN_API_KEY:-}"
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5000:5000"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  redis:
+    image: redis:7
+    command: ["redis-server","--protected-mode","yes","--requirepass","${REDIS_PASSWORD}","--save","","--appendonly","no","--dir","/tmp","--maxmemory","192mb","--maxmemory-policy","allkeys-lru","--rename-command","CONFIG","","--rename-command","FLUSHALL","","--rename-command","FLUSHDB",""]
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD","redis-cli","-a","${REDIS_PASSWORD}","PING"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    environment:
+      CELERY_BROKER_URL: "redis://:${REDIS_PASSWORD}@redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://:${REDIS_PASSWORD}@redis:6379/1"
+      ALLOW_PRIVATE_TARGETS: "${ALLOW_PRIVATE_TARGETS:-false}"
+      RESULT_EXPIRES_SECONDS: "1800"
+      MAX_REDIRECTS: "3"
+      MAX_RESPONSE_BYTES: "1048576"
+      EVIDENCE_MAX_LEN: "220"
+      USER_AGENT: "NexScan/1.0"
+      MAX_TOTAL_REQUESTS: "500"
+      MAX_ENDPOINTS_TESTED: "50"
+      ENABLE_POST_VARIANTS: "false"
+      CELERY_TASK_SOFT_TIME_LIMIT: "240"
+      CELERY_TASK_TIME_LIMIT: "300"
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: ["celery","-A","scanner.celery_worker.celery_app","worker","-l","warning","--concurrency","1","--prefetch-multiplier","1","--max-tasks-per-child","50"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true

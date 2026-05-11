@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NexScan — Dashboard</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <header class="navbar">
+      <div class="container">
+        <div class="navbar-inner">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true"></div>
+            <div>NexScan</div>
+          </div>
+
+          <div class="scan-controls">
+            <input id="targetUrl" class="url-input" type="url" placeholder="https://example.com" autocomplete="off" />
+            <button id="startBtn" class="btn-primary" type="button">Start Scan</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="card status-card">
+        <div class="status-row">
+          <div>
+            <div class="muted text-13">Scan Status</div>
+            <div class="status-items">
+              <div id="scanState" class="fw-800">IDLE</div>
+              <div class="muted text-13" id="scanTask"></div>
+            </div>
+            <div id="scanError" class="muted text-13 mt-8"></div>
+          </div>
+
+          <div class="status-progress">
+            <div class="status-progress-row">
+              <div class="muted text-13">Progress</div>
+              <div id="scanProgress" class="fw-800">0%</div>
+            </div>
+            <progress id="scanProgressBar" class="progress" max="100" value="0"></progress>
+          </div>
+        </div>
+      </div>
+
+      <nav class="tabs card" aria-label="Dashboard tabs">
+        <button class="tab tab--active" type="button" data-tab="overview">Overview</button>
+        <button class="tab" type="button" data-tab="vulnerabilities">Vulnerabilities</button>
+        <button class="tab" type="button" data-tab="network">Network</button>
+        <button class="tab" type="button" data-tab="insights">Insights</button>
+      </nav>
+
+      <section id="panel-overview" class="tab-panel is-active">
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <div class="kpi-label">Total Endpoints</div>
+            <div id="kpiEndpoints" class="kpi-value">0</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">Vulnerabilities</div>
+            <div id="kpiVulns" class="kpi-value danger">0</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">High Severity</div>
+            <div id="kpiHigh" class="kpi-value warn">0</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">Open Ports</div>
+            <div id="kpiPorts" class="kpi-value safe">0</div>
+          </div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="card chart-card">
+            <div class="chart-title">Vulnerability Distribution</div>
+            <div class="canvas-wrap"><canvas id="chartVulnDist"></canvas></div>
+          </div>
+          <div class="card chart-card">
+            <div class="chart-title">Severity Distribution</div>
+            <div class="canvas-wrap"><canvas id="chartSeverity"></canvas></div>
+          </div>
+          <div class="card chart-card">
+            <div class="chart-title">Open Ports Distribution</div>
+            <div class="canvas-wrap"><canvas id="chartPorts"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-vulnerabilities" class="tab-panel">
+        <div class="controls card">
+          <div class="controls-left">
+            <select id="filterType" class="select" aria-label="Filter by type">
+              <option value="">All Types</option>
+            </select>
+            <select id="filterSeverity" class="select" aria-label="Filter by severity">
+              <option value="">All Severities</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <input id="searchVulns" class="input" type="search" placeholder="Search vulnerabilities..." aria-label="Search vulnerabilities" />
+          </div>
+          <div class="muted text-13" id="vulnCount"></div>
+        </div>
+
+        <div class="card table-wrap">
+          <table class="table" aria-label="Vulnerabilities">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>URL</th>
+                <th>Payload</th>
+                <th>Confidence</th>
+                <th>Severity</th>
+              </tr>
+            </thead>
+            <tbody id="vulnTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="panel-network" class="tab-panel">
+        <div class="panel-grid">
+          <div>
+            <div class="card pad-14">
+              <div class="head-row">
+                <div class="section-title title-18 mb-0">Network Security Findings</div>
+                <div class="muted text-13" id="netCount"></div>
+              </div>
+            </div>
+
+            <div class="card table-wrap mt-14">
+              <table class="table" aria-label="Network findings">
+                <thead>
+                  <tr>
+                    <th>Port</th>
+                    <th>Service</th>
+                    <th>Status</th>
+                    <th>Risk</th>
+                  </tr>
+                </thead>
+                <tbody id="netTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="side-panels">
+            <div class="card panel">
+              <h3>Host</h3>
+              <div class="kv">
+                <div class="k">Target</div><div id="hostTarget" class="v">-</div>
+                <div class="k">IP</div><div id="hostIp" class="v">-</div>
+                <div class="k">DNS</div><div id="hostDns" class="v">-</div>
+                <div class="k">TLS</div><div id="sslStatus" class="v">-</div>
+                <div class="k">Firewall</div><div id="fwStatus" class="v">-</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-insights" class="tab-panel">
+        <div class="panel-grid">
+          <div>
+            <div class="card pad-14">
+              <div class="section-title title-18 mb-0">Attack Performance</div>
+              <div class="muted text-13 mt-6">Attempts, success and adaptive rate by attack type.</div>
+            </div>
+
+            <div class="card pad-14 mt-14">
+              <div class="chart-title">Attack Success Rate</div>
+              <div class="canvas-wrap"><canvas id="chartAttackRate"></canvas></div>
+            </div>
+
+            <div class="card table-wrap mt-14">
+              <table class="table" aria-label="Attack stats">
+                <thead>
+                  <tr>
+                    <th>Attack</th>
+                    <th>Attempts</th>
+                    <th>Success</th>
+                    <th>Rate</th>
+                  </tr>
+                </thead>
+                <tbody id="attackTbody"></tbody>
+              </table>
+            </div>
+
+            <div class="card pad-14 mt-14">
+              <div class="section-title title-18 mb-0">Response Insights</div>
+              <div class="muted text-13 mt-6">Header and response signals observed during baseline checks.</div>
+            </div>
+
+            <div class="card table-wrap mt-14">
+              <table class="table" aria-label="Response insights">
+                <thead>
+                  <tr>
+                    <th>Issue</th>
+                    <th>Endpoint</th>
+                    <th>Evidence</th>
+                  </tr>
+                </thead>
+                <tbody id="insightTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="side-panels">
+            <div class="card panel">
+              <h3>Highlights</h3>
+              <div class="highlight">
+                <div class="card highlight-card">
+                  <div class="highlight-title">Top Attack</div>
+                  <div id="topAttack" class="highlight-value">-</div>
+                </div>
+                <div class="card highlight-card">
+                  <div class="highlight-title">Least Effective Attack</div>
+                  <div id="leastAttack" class="highlight-value">-</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="spacer-26"></div>
+    </main>
+  </body>
+</html>
